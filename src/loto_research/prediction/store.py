@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.stats import t as student_t
 
 from loto_research.db.core import ValidationError
 from loto_research.db.loader import load_draws_dataframe
@@ -269,10 +270,17 @@ def complementary_summary(ev):
         d = g["comp_delta_vs_uniform"].to_numpy(dtype=float)
         mean = float(d.mean())
         se = float(d.std(ddof=1) / np.sqrt(n)) if n > 1 else float("nan")
-        out.append({"model": name, "n": n, "mean_delta_logloss": mean, "ci_low": mean - 1.96 * se,
-                    "ci_high": mean + 1.96 * se, "hit_rate": float(g["comp_hit"].mean()),
+        crit = _t_crit(n)
+        out.append({"model": name, "n": n, "mean_delta_logloss": mean, "ci_low": mean - crit * se,
+                    "ci_high": mean + crit * se, "hit_rate": float(g["comp_hit"].mean()),
                     "expected_hit_rate": 1 / 49})
     return pd.DataFrame(out, columns=cols)
+
+
+def _t_crit(n):
+    """Quantile de Student à 95 % (bilatéral) pour n observations : l'approximation normale (1,96) serait trop
+    étroite quand peu de prédictions sont évaluées (12,7 à n = 2, 2,26 à n = 10)."""
+    return float(student_t.ppf(0.975, n - 1)) if n > 1 else float("nan")
 
 
 def cumulative_summary(ev):
@@ -289,7 +297,8 @@ def cumulative_summary(ev):
         d = g["delta_vs_uniform"].to_numpy()
         mean = float(d.mean())
         se = float(d.std(ddof=1) / np.sqrt(n)) if n > 1 else float("nan")
-        out.append({"model": name, "n": n, "mean_delta_logloss": mean, "ci_low": mean - 1.96 * se,
-                    "ci_high": mean + 1.96 * se, "mean_hits": float(g["hits"].mean()),
+        crit = _t_crit(n)
+        out.append({"model": name, "n": n, "mean_delta_logloss": mean, "ci_low": mean - crit * se,
+                    "ci_high": mean + crit * se, "mean_hits": float(g["hits"].mean()),
                     "expected_hits": EXPECTED_HITS})
     return pd.DataFrame(out, columns=cols)

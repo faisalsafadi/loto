@@ -307,3 +307,15 @@ def test_complementary_full_cycle_and_summary(db, tmp_path):
     summ = store.complementary_summary(ev)
     assert summ["n"].tolist() == [1, 1, 1] and summ["expected_hit_rate"].iloc[0] == pytest.approx(1 / 49)
     assert store.complementary_summary(None).empty
+
+
+def test_summary_intervals_use_the_student_distribution():
+    import pandas as pd
+    ev = pd.DataFrame({"model": ["frequency"] * 2, "delta_vs_uniform": [-0.2, -0.1], "hits": [0, 1],
+                       "comp_delta_vs_uniform": [-0.2, -0.1], "comp_hit": [0, 0]})
+    # n = 2 : écart type 0,0707, erreur type 0,05 ; t(0,975 ; 1 ddl) = 12,706 : demi-largeur 0,635 (et non 0,098)
+    for summ in (store.cumulative_summary(ev), store.complementary_summary(ev)):
+        half = (summ["ci_high"].iloc[0] - summ["ci_low"].iloc[0]) / 2
+        assert half == pytest.approx(12.706 * 0.05, rel=1e-3)
+    one = store.cumulative_summary(ev.iloc[:1])
+    assert np.isnan(one["ci_low"].iloc[0])

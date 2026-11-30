@@ -373,7 +373,8 @@ elif page == "Prédictions":
         show_table(V.summary_view(summ))
         st.caption("Écart de log loss au hasard : négatif = mieux que le hasard. Résumé DESCRIPTIF : aucun test n'est "
                    "lu avant 500 prédictions évaluées. Bons numéros attendus par hasard : 0,735 pour une "
-                   "combinaison de 6.")
+                   "combinaison de 6. Les intervalles (loi de Student) sont très larges et sans valeur tant que moins "
+                   "d'une trentaine de prédictions sont évaluées.")
     st.subheader("Complémentaire (hypothèse H011)")
     csumm = PS.complementary_summary(ev)
     n_comp = int(csumm["n"].max()) if not csumm.empty else 0
@@ -387,7 +388,9 @@ elif page == "Prédictions":
         show_table(V.complementary_summary_view(csumm))
         st.caption("Complémentaire trouvé : part attendue par hasard 2,0 % (1 sur 49). Les variantes Fréquence et "
                    "Logistique partagent la même loi du complémentaire : leur écart de log loss est identique, seule "
-                   "la valeur proposée diffère. Résumé DESCRIPTIF.")
+                   "la valeur proposée diffère. Résumé DESCRIPTIF. Avec si peu de prédictions, ni l'écart ni son "
+                   "intervalle ne se lisent : un seul complémentaire plus fréquent que la moyenne suffit à les "
+                   "décaler.")
 
 elif page == "Tests":
     st.header("Tests enregistrés")
