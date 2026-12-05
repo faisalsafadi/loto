@@ -5,6 +5,7 @@ import os
 import signal
 import subprocess
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -16,6 +17,7 @@ from loto_research.dashboard import views as V
 from loto_research.db.core import ValidationError
 from loto_research.db.loader import load_draws_dataframe
 from loto_research.prediction import engine as PE
+from loto_research.prediction import report as R
 from loto_research.prediction import store as PS
 from loto_research.prediction import trusted_time as TT
 
@@ -155,8 +157,9 @@ if missing:
 if WRITABLE and not st.session_state.get("auto_backup_done"):
     try:
         E.auto_backup_if_needed(DB)
+        E.auto_bilan_if_needed(DB, GAME)
     except Exception as e:
-        st.sidebar.warning(f"Sauvegarde automatique impossible : {e}")
+        st.sidebar.warning(f"Sauvegarde ou bilan automatique impossible : {e}")
     st.session_state["auto_backup_done"] = True
 if WRITABLE and not missing:
     frozen_dates = [r["target_date"] for r in with_conn(PS.list_frozen, game["id"])]
@@ -392,6 +395,24 @@ elif page == "Prédictions":
                    "intervalle ne se lisent : un seul complémentaire plus fréquent que la moyenne suffit à les "
                    "décaler.")
 
+    st.subheader("Bilan à télécharger")
+    st.caption("Fichiers générés à l'instant à partir des prédictions figées et des tirages enregistrés : le "
+               "détail en CSV (s'ouvre dans LibreOffice ou Excel) et un texte lisible. Résumés DESCRIPTIFS.")
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    b1, b2 = st.columns(2)
+    b1.download_button("Télécharger le bilan détaillé (CSV)", data=with_conn(R.bilan_csv_bytes, game["id"]),
+                       file_name=f"bilan_predictions_{stamp}.csv", mime="text/csv")
+    b2.download_button("Télécharger le bilan lisible (texte)", data=with_conn(R.bilan_markdown, game["id"], GAME),
+                       file_name=f"bilan_predictions_{stamp}.md", mime="text/markdown")
+    if WRITABLE:
+        st.caption(f"Un bilan est aussi enregistré automatiquement au lancement dans : {E.bilan_dir()}")
+        if st.button("Enregistrer un bilan maintenant"):
+            try:
+                md_path, _ = E.save_bilan(DB, GAME)
+                st.success(f"Bilan enregistré : {md_path.name}")
+            except Exception as e:
+                st.error(f"Enregistrement impossible : {e}")
+
 elif page == "Tests":
     st.header("Tests enregistrés")
     c1, c2 = st.columns(2)
@@ -473,7 +494,8 @@ elif page == "Sauvegardes":
         "La base `loto.sqlite` contient **tes** enregistrements : tirages ajoutés, hypothèses pré-enregistrées, "
         "prédictions figées, journaux. Une copie de sécurité est faite **automatiquement** au lancement (si la "
         "dernière a plus de 20 heures) et avant chaque ajout de tirages, correction, gel de prédiction ou analyse. "
-        "Les 60 plus récentes sont conservées.")
+        "Les 60 plus récentes sont conservées. Le bilan des prédictions (CSV et texte) est aussi enregistré "
+        "automatiquement au lancement, dans le sous-dossier « bilans ».")
     if not WRITABLE:
         st.info("Lecture seule. Ouvre le logiciel avec son icône (mode écriture) pour sauvegarder ou restaurer.")
     else:

@@ -19,7 +19,7 @@ from loto_research.db.hypotheses import run_confirmatory_test
 from loto_research.db.ingest import add_csv, prepare_draw
 from loto_research.db.loader import load_draws_dataframe
 from loto_research.db.runs import log_result, start_run
-from loto_research.prediction import store, trusted_time
+from loto_research.prediction import report, store, trusted_time
 
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 CSV_HEADER = ["date", "n1", "n2", "n3", "n4", "n5", "n6", "bonus", "source", "source_ref", "draw_no"]
@@ -256,3 +256,45 @@ def run_hypothesis_test(db, game_name, hypothesis_id):
         return run_confirmatory_test(conn, int(hypothesis_id))
     finally:
         conn.close()
+
+
+# ------------------------------------------------------------------ bilan des prédictions (CSV et texte)
+
+def bilan_dir():
+    """Dossier des bilans : sous-dossier « bilans » du dossier des sauvegardes."""
+    return backup_dir() / "bilans"
+
+
+def save_bilan(db, game_name, folder=None, keep=60):
+    """Écrit le bilan détaillé (CSV) et le bilan lisible (Markdown) dans le dossier des bilans. Conserve les `keep`
+    plus récents. Retourne (chemin du texte, chemin du CSV)."""
+    conn, game = _open(db, game_name)
+    try:
+        folder = Path(folder) if folder else bilan_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+        md_path = folder / f"bilan_{stamp}.md"
+        csv_path = folder / f"bilan_{stamp}.csv"
+        md_path.write_text(report.bilan_markdown(conn, game["id"], game_name), encoding="utf-8")
+        csv_path.write_bytes(report.bilan_csv_bytes(conn, game["id"]))
+        for old in sorted(folder.glob("bilan_*.md"))[:-keep]:
+            old.unlink(missing_ok=True)
+            old.with_suffix(".csv").unlink(missing_ok=True)
+        return md_path, csv_path
+    finally:
+        conn.close()
+
+
+def auto_bilan_if_needed(db, game_name, folder=None, max_age_hours=20):
+    """Bilan automatique au lancement : créé si le dernier a plus de `max_age_hours` heures, et seulement s'il y a au
+    moins une prédiction figée à résumer. Retourne les chemins créés, ou None."""
+    folder = Path(folder) if folder else bilan_dir()
+    files = sorted(folder.glob("bilan_*.md")) if folder.exists() else []
+    if files and (time.time() - max(f.stat().st_mtime for f in files)) / 3600 < max_age_hours:
+        return None
+    conn, game = _open(db, game_name)
+    try:
+        has = report.has_predictions(conn, game["id"])
+    finally:
+        conn.close()
+    return save_bilan(db, game_name, folder=folder) if has else None
