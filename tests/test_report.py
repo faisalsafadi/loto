@@ -47,6 +47,8 @@ def test_bilan_before_and_after_the_draw(db, tmp_path):
     assert list(t.columns) == report.COLUMNS
     assert len(t) == 3 and set(t["statut"]) == {"en attente"} and set(t["modele"]) == set(engine.MODELS)
     assert t["bons_numeros"].isna().all() and t["tirage_reel"].isna().all()
+    for col in ("complementaire_propose", "complementaire_reel", "bons_numeros", "complementaire_trouve"):
+        assert str(t[col].dtype) == "Int64"                                     # entiers, jamais « 24.0 »
 
     add_draw(conn, gid, target.isoformat(), [3, 9, 14, 22, 31, 40], 5, "src")
     t = report.bilan_table(conn, gid)

@@ -51,7 +51,10 @@ def bilan_table(conn, game_id):
                             "brier": float(r.brier),
                             "ecart_log_loss_complementaire_vs_hasard": _num(r, "comp_delta_vs_uniform")})
             out.append(rec)
-    return pd.DataFrame(out, columns=COLUMNS)
+    df = pd.DataFrame(out, columns=COLUMNS)
+    for col in ("complementaire_propose", "complementaire_reel", "bons_numeros", "complementaire_trouve"):
+        df[col] = df[col].astype("Int64")      # entiers sans « .0 », cellule vide quand l'information manque
+    return df
 
 
 def bilan_csv_bytes(conn, game_id):
